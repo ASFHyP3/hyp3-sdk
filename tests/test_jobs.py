@@ -218,6 +218,31 @@ def test_job_download_files(tmp_path, get_mock_job):
 
 
 @responses.activate
+@pytest.mark.parametrize('as_batch', [False, True])
+def test_download_files_skip_existing(tmp_path, get_mock_job, as_batch):
+    old, new = tmp_path / 'existing', tmp_path / 'missing'
+    old.write_text('keep me')
+    files = [
+        {'url': 'https://foo.com/existing', 'size': 0, 'filename': old.name},
+        {'url': 'https://foo.com/missing', 'size': 0, 'filename': new.name},
+    ]
+    job = get_mock_job(status_code='SUCCEEDED', files=files)
+    source = Batch([job]) if as_batch else job
+
+    # No response is registered for the existing file: an unexpected GET fails the test.
+    responses.add(responses.GET, files[1]['url'], body='new file')
+    assert source.download_files(tmp_path, skip_existing=True) == [old, new]
+    assert old.read_text() == 'keep me'
+    assert new.read_text() == 'new file'
+    assert len(responses.calls) == 1
+
+    # Leaving the option unset must still replace the local files.
+    responses.add(responses.GET, files[0]['url'], body='replacement')
+    assert source.download_files(tmp_path) == [old, new]
+    assert old.read_text() == 'replacement'
+
+
+@responses.activate
 def test_job_download_files_create_dirs(tmp_path, get_mock_job):
     unexpired_time = (datetime.now(tz=tz.UTC) + timedelta(days=7)).isoformat(timespec='seconds')
     job = get_mock_job(

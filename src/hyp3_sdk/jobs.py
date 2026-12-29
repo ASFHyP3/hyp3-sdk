@@ -145,12 +145,15 @@ class Job:
     def expired(self) -> bool:
         return self.expiration_time is not None and datetime.now(tz.UTC) >= self.expiration_time
 
-    def download_files(self, location: Path | str = '.', create: bool = True) -> list[Path]:
+    def download_files(
+        self, location: Path | str = '.', create: bool = True, skip_existing: bool = False
+    ) -> list[Path]:
         """Args:
             location: Directory location to put files into
             create: Create `location` if it does not point to an existing directory
+            skip_existing: Reuse existing files without checking their contents or downloading them again
 
-        Returns: list of Path objects to downloaded files
+        Returns: list of paths to downloaded or reused files
         """
         location = Path(location)
 
@@ -173,6 +176,9 @@ class Job:
         for file in self.files:
             download_url = file['url']
             filename = location / file['filename']
+            if skip_existing and filename.is_file():
+                downloaded_files.append(filename)
+                continue
             try:
                 downloaded_files.append(download_file(download_url, filename, chunk_size=10485760))
             except HTTPError:
@@ -261,18 +267,21 @@ class Batch(Sequence):
                 return False
         return True
 
-    def download_files(self, location: Path | str = '.', create: bool = True) -> list[Path]:
+    def download_files(
+        self, location: Path | str = '.', create: bool = True, skip_existing: bool = False
+    ) -> list[Path]:
         """Args:
             location: Directory location to put files into
             create: Create `location` if it does not point to an existing directory
+            skip_existing: Reuse existing files without checking their contents or downloading them again
 
-        Returns: list of Path objects to downloaded files
+        Returns: list of paths to downloaded or reused files
         """
         downloaded_files = []
         tqdm = get_tqdm_progress_bar()
         for job in tqdm(self.jobs):
             try:
-                downloaded_files.extend(job.download_files(location, create))
+                downloaded_files.extend(job.download_files(location, create, skip_existing=skip_existing))
             except HyP3SDKError as e:
                 print(f'Warning: {e} Skipping download for {job}.')
         return downloaded_files
