@@ -25,6 +25,24 @@ def test_session_headers(get_mock_hyp3):
     assert responses.calls[1].request.headers['User-Agent'] == f'hyp3_sdk/{hyp3_sdk.__version__}'
 
 
+@pytest.mark.parametrize(
+    'api_url',
+    ['hyp3-api.asf.alaska.edu', '//hyp3-api.asf.alaska.edu', 'https:///api', 'ftp://example.com', ''],
+)
+def test_invalid_api_url(api_url, monkeypatch):
+    def unexpected_authentication(*args, **kwargs):
+        pytest.fail('Invalid API URL should be rejected before authentication')
+
+    monkeypatch.setattr(hyp3_sdk.util, 'get_authenticated_session', unexpected_authentication)
+    with pytest.raises(ValueError, match='api_url must be an absolute HTTP or HTTPS URL'):
+        HyP3(api_url=api_url)
+
+
+def test_api_url_with_http_scheme(get_mock_hyp3):
+    api = get_mock_hyp3(api_url='http://localhost:8080/api')
+    assert api._get_endpoint_url('/user') == 'http://localhost:8080/api/user'
+
+
 def test_invalid_prompt():
     with pytest.raises(ValueError, match=r'^Unexpected value'):
         HyP3(prompt='prompt')  # type: ignore[arg-type]
