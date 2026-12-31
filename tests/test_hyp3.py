@@ -452,53 +452,128 @@ def test_deprecated_warning():
 
 @responses.activate
 def test_submit_autorift_job(get_mock_hyp3, get_mock_job):
-    job = get_mock_job(job_type='AUTORIFT', job_parameters={'granules': ['g1', 'g2']})
+    job = get_mock_job(name='test-job', job_type='AUTORIFT', job_parameters={'granules': ['g1', 'g2']})
     api_response = {'jobs': [job.to_dict()]}
     api = get_mock_hyp3()
-    responses.add(responses.POST, urljoin(api.url, '/jobs'), json=api_response)
-    batch = api.submit_autorift_job('g1', 'g2')
+    responses.add(
+        responses.POST,
+        urljoin(api.url, '/jobs'),
+        json=api_response,
+        match=[
+            matchers.json_params_matcher(
+                {'jobs': [{'job_type': job.job_type, 'name': job.name, 'job_parameters': job.job_parameters}]}
+            )
+        ],
+    )
+    batch = api.submit_autorift_job('g1', 'g2', name='test-job')
     assert batch.jobs[0] == job
 
 
 @responses.activate
 def test_submit_rtc_job(get_mock_hyp3, get_mock_job):
-    job = get_mock_job(job_type='RTC_GAMMA', job_parameters={'granules': ['g1']})
+    job = get_mock_job(
+        job_type='RTC_GAMMA',
+        job_parameters={
+            'granules': ['g1'],
+            'dem_matching': False,
+            'include_dem': True,
+            'include_inc_map': False,
+            'include_rgb': False,
+            'include_scattering_area': False,
+            'radiometry': 'gamma0',
+            'resolution': 20,
+            'scale': 'power',
+            'speckle_filter': False,
+            'dem_name': 'copernicus',
+        },
+    )
     api_response = {'jobs': [job.to_dict()]}
     api = get_mock_hyp3()
-    responses.add(responses.POST, urljoin(api.url, '/jobs'), json=api_response)
-    batch = api.submit_rtc_job('g1')
+    responses.add(
+        responses.POST,
+        urljoin(api.url, '/jobs'),
+        json=api_response,
+        match=[
+            matchers.json_params_matcher({'jobs': [{'job_type': job.job_type, 'job_parameters': job.job_parameters}]})
+        ],
+    )
+    batch = api.submit_rtc_job('g1', include_dem=True, resolution=20)
     assert batch.jobs[0] == job
 
 
 @responses.activate
 def test_submit_insar_job(get_mock_hyp3, get_mock_job):
-    job = get_mock_job(job_type='INSAR_GAMMA', job_parameters={'granules': ['g1', 'g2']})
+    job = get_mock_job(
+        job_type='INSAR_GAMMA',
+        job_parameters={
+            'granules': ['g1', 'g2'],
+            'include_look_vectors': False,
+            'include_los_displacement': False,
+            'include_inc_map': True,
+            'looks': '10x2',
+            'include_dem': False,
+            'include_wrapped_phase': False,
+            'apply_water_mask': False,
+            'include_displacement_maps': False,
+            'phase_filter_parameter': 0.4,
+        },
+    )
     api_response = {'jobs': [job.to_dict()]}
     api = get_mock_hyp3()
-    responses.add(responses.POST, urljoin(api.url, '/jobs'), json=api_response)
-    batch = api.submit_insar_job('g1', 'g2')
+    responses.add(
+        responses.POST,
+        urljoin(api.url, '/jobs'),
+        json=api_response,
+        match=[
+            matchers.json_params_matcher({'jobs': [{'job_type': job.job_type, 'job_parameters': job.job_parameters}]})
+        ],
+    )
+    batch = api.submit_insar_job('g1', 'g2', include_inc_map=True, looks='10x2', phase_filter_parameter=0.4)
     assert batch.jobs[0] == job
 
 
 @responses.activate
 def test_submit_insar_isce_burst_job(get_mock_hyp3, get_mock_job):
-    job = get_mock_job(job_type='INSAR_ISCE_BURST', job_parameters={'granules': ['g1', 'g2']})
+    job = get_mock_job(
+        job_type='INSAR_ISCE_BURST',
+        job_parameters={'granules': ['g1', 'g2'], 'apply_water_mask': True, 'looks': '10x2'},
+    )
     api_response = {'jobs': [job.to_dict()]}
     api = get_mock_hyp3()
-    responses.add(responses.POST, urljoin(api.url, '/jobs'), json=api_response)
-    batch = api.submit_insar_isce_burst_job('g1', 'g2')
+    responses.add(
+        responses.POST,
+        urljoin(api.url, '/jobs'),
+        json=api_response,
+        match=[
+            matchers.json_params_matcher({'jobs': [{'job_type': job.job_type, 'job_parameters': job.job_parameters}]})
+        ],
+    )
+    batch = api.submit_insar_isce_burst_job('g1', 'g2', apply_water_mask=True, looks='10x2')
     assert batch.jobs[0] == job
 
 
 @responses.activate
 def test_submit_insar_isce_multi_burst_job(get_mock_hyp3, get_mock_job):
     job = get_mock_job(
-        job_type='INSAR_ISCE_MULTI_BURST', job_parameters={'reference': ['g1', 'g2'], 'secondary': ['g3', 'g4']}
+        job_type='INSAR_ISCE_MULTI_BURST',
+        job_parameters={
+            'reference': ['g1', 'g2'],
+            'secondary': ['g3', 'g4'],
+            'apply_water_mask': False,
+            'looks': '5x1',
+        },
     )
     api_response = {'jobs': [job.to_dict()]}
     api = get_mock_hyp3()
-    responses.add(responses.POST, urljoin(api.url, '/jobs'), json=api_response)
-    batch = api.submit_insar_isce_multi_burst_job(['g1', 'g2'], ['g3', 'g4'])
+    responses.add(
+        responses.POST,
+        urljoin(api.url, '/jobs'),
+        json=api_response,
+        match=[
+            matchers.json_params_matcher({'jobs': [{'job_type': job.job_type, 'job_parameters': job.job_parameters}]})
+        ],
+    )
+    batch = api.submit_insar_isce_multi_burst_job(['g1', 'g2'], ['g3', 'g4'], looks='5x1')
     assert batch.jobs[0] == job
 
 
@@ -509,7 +584,14 @@ def test_submit_aria_s1_gunw_job(get_mock_hyp3, get_mock_job):
     )
     api_response = {'jobs': [job.to_dict()]}
     api = get_mock_hyp3()
-    responses.add(responses.POST, urljoin(api.url, '/jobs'), json=api_response)
+    responses.add(
+        responses.POST,
+        urljoin(api.url, '/jobs'),
+        json=api_response,
+        match=[
+            matchers.json_params_matcher({'jobs': [{'job_type': job.job_type, 'job_parameters': job.job_parameters}]})
+        ],
+    )
     batch = api.submit_aria_s1_gunw_job('d1', 'd2', 100)
     assert batch.jobs[0] == job
 
@@ -519,8 +601,15 @@ def test_submit_opera_rtc_s1_job(get_mock_hyp3, get_mock_job):
     job = get_mock_job(job_type='OPERA_RTC_S1', job_parameters={'granules': ['g1']})
     api_response = {'jobs': [job.to_dict()]}
     api = get_mock_hyp3()
-    responses.add(responses.POST, urljoin(api.url, '/jobs'), json=api_response)
-    batch = api.submit_opera_rtc_s1_job(['g1'])
+    responses.add(
+        responses.POST,
+        urljoin(api.url, '/jobs'),
+        json=api_response,
+        match=[
+            matchers.json_params_matcher({'jobs': [{'job_type': job.job_type, 'job_parameters': job.job_parameters}]})
+        ],
+    )
+    batch = api.submit_opera_rtc_s1_job('g1')
     assert batch.jobs[0] == job
 
 
