@@ -38,7 +38,7 @@ class HyP3:
         """If username and password are not provided, attempts to use credentials from a `.netrc` file.
 
         Args:
-            api_url: Address of the HyP3 API
+            api_url: Absolute HTTP or HTTPS address of the HyP3 API, including the scheme.
             username: Username for authenticating to `urs.earthdata.nasa.gov`.
                 Both username and password must be provided if either is provided.
             password: Password for authenticating to `urs.earthdata.nasa.gov`.
@@ -46,6 +46,10 @@ class HyP3:
             token: Earthdata Login Bearer Token for authenticating to `urs.earthdata.nasa.gov`
             prompt: Either 'password' or 'token' to prompt for EDL username and password or EDL bearer token, respectively.
         """
+        parts = urlsplit(api_url)
+        hostname = parts.hostname
+        if parts.scheme not in ('http', 'https') or hostname is None:
+            raise ValueError('api_url must be an absolute HTTP or HTTPS URL with a hostname')
         self.url = api_url
 
         if prompt not in (True, False, 'password', 'token', None):
@@ -70,8 +74,6 @@ class HyP3:
         self.session = hyp3_sdk.util.get_authenticated_session(username, password, token)
         self.session.headers.update({'User-Agent': f'{hyp3_sdk.__name__}/{hyp3_sdk.__version__}'})
 
-        hostname = urlsplit(self.url).hostname
-        assert hostname is not None
         if not hostname.endswith('.asf.alaska.edu') and 'asf-urs' in self.session.cookies:
             self.session.cookies.set('asf-urs', self.session.cookies['asf-urs'], domain=hostname)
 
